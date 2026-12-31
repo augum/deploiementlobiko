@@ -10,6 +10,7 @@ import { apiErrorCode, errorMessage } from "@/services/api";
 import {
   callService,
   type CallAccess,
+  type CallAvailability,
   type CallDetails,
   type CallDirection,
   type CallEndReason,
@@ -48,6 +49,8 @@ export interface CallSnapshot {
   call: CurrentCall | null;
   /** Connexion temps réel établie : sans elle, aucun appel ne peut sonner ici. */
   connected: boolean;
+  /** Réponse du backend, seul juge ; null tant qu'elle est inconnue. */
+  availability: CallAvailability | null;
   /** Change dès que l'historique a pu évoluer. */
   historyVersion: number;
 }
@@ -55,6 +58,8 @@ export interface CallSnapshot {
 const TERMINAL: CallStatus[] = ["COMPLETED", "CANCELLED", "MISSED", "REJECTED", "FAILED"];
 const RETRY_DELAYS = [0, 2000, 4000, 8000, 12000]; // le serveur tolère 30 s d'absence
 const ENDED_DISPLAY_MS = 4000;
+const AVAILABILITY_CHECK_MS = 60_000;
+const UNAVAILABLE_CHECK_MS = 15_000;
 
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 const noop = () => undefined;
@@ -125,7 +130,12 @@ function mediaError(e: unknown): CallError {
  * opération dont la session n'est plus la bonne s'arrête et libère ses ressources.
  */
 export class CallManager {
-  private snapshot: CallSnapshot = { call: null, connected: false, historyVersion: 0 };
+  private snapshot: CallSnapshot = {
+    call: null,
+    connected: false,
+    availability: null,
+    historyVersion: 0,
+  };
   private listeners = new Set<() => void>();
   private session = 0;
   private room: Room | null = null;
@@ -139,6 +149,9 @@ export class CallManager {
   private ignored = new Set<string>();
   private timer: ReturnType<typeof setTimeout> | undefined;
   private closeSocket: (() => void) | null = null;
+  private availabilityTimer: ReturnType<typeof setTimeout> | undefined;
+  /** Change à chaque vérification et à la fermeture : une réponse tardive est ignorée. */
+  private availabilityCheck = 0;
 
   subscribe = (listener: () => void) => {
     this.listeners.add(listener);
@@ -147,6 +160,27 @@ export class CallManager {
   getSnapshot = () => this.snapshot;
 
   open() {
+    void this.checkAvailability();
+  }
+
+  /** Interroge le backend, puis régulièrement : les boutons suivent une panne ou un retour. */
+  private async checkAvailability() {
+    clearTimeout(this.availabilityTimer);
+    const check = ++this.availabilityCheck;
+    const availability = await callService.availability().catch(() => null);
+    if (this.availabilityCheck !== check) return;
+    if (availability) {
+      this.emit({ availability });
+      // LiveKit en panne n'empêche pas de recevoir les événements ; un module désactivé, si.
+      if (availability.code !== "CALLS_DISABLED") this.openSocket();
+    }
+    this.availabilityTimer = setTimeout(
+      () => void this.checkAvailability(),
+      availability?.available ? AVAILABILITY_CHECK_MS : UNAVAILABLE_CHECK_MS,
+    );
+  }
+
+  private openSocket() {
     this.closeSocket ??= connectCallSocket({
       onEvent: (e) => this.onEvent(e),
       onConnected: () => {
@@ -158,6 +192,8 @@ export class CallManager {
   }
 
   close() {
+    this.availabilityCheck++;
+    clearTimeout(this.availabilityTimer);
     this.closeSocket?.();
     this.closeSocket = null;
     this.reset();
@@ -168,6 +204,10 @@ export class CallManager {
 
   async start(receiverId: number, peerName: string, type: CallType) {
     if (this.busy) throw new CallError("Vous avez déjà un appel en cours.");
+    const { availability } = this.snapshot;
+    if (!availability?.available) {
+      throw new CallError(availability?.message ?? "Le service d'appel est injoignable.");
+    }
     const session = this.begin({ ref: null, type, peerName, direction: "OUTGOING" }, "starting");
     try {
       // Le micro d'abord : inutile de faire sonner si l'on ne peut pas parler.

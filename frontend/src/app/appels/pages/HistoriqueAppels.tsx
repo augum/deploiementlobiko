@@ -74,7 +74,7 @@ function Filter({
 }
 
 export function HistoriqueAppels() {
-  const { connected, historyVersion } = useCalls();
+  const { connected, availability, historyVersion } = useCalls();
   const [filters, setFilters] = useState({ callType: ALL, status: ALL, direction: ALL });
   const [sort, setSort] = useState<"ASC" | "DESC">("DESC");
   const [page, setPage] = useState(0);
@@ -103,7 +103,7 @@ export function HistoriqueAppels() {
     return () => {
       stale = true;
     };
-  }, [filters, sort, page, historyVersion, retry]);
+  }, [filters, sort, page, historyVersion, retry, availability?.code]);
 
   const filter = (key: keyof typeof filters) => (v: string) => {
     setFilters((f) => ({ ...f, [key]: v }));
@@ -111,16 +111,22 @@ export function HistoriqueAppels() {
     setData(null);
   };
 
+  const notice =
+    availability?.message ??
+    (connected
+      ? null
+      : "Connexion au service d'appel… Les appels entrants ne sonnent pas pour le moment.");
+
   return (
     <div>
       <PageHeader title="Appels" description="Historique de vos appels audio et vidéo." />
-      {!connected && (
+      {notice && notice !== error && (
         <p
           role="status"
           className="mb-3 flex items-center gap-2 rounded-lg border bg-muted/30 p-3 text-sm text-muted-foreground"
         >
           <WifiOff className="h-4 w-4 shrink-0" />
-          Connexion au service d'appel… Les appels entrants ne sonnent pas pour le moment.
+          {notice}
         </p>
       )}
       <div className="mb-3 flex flex-col gap-2 sm:flex-row">

@@ -95,6 +95,10 @@ class CallsDisabledTest {
         mvc.perform(post("/api/calls/webhooks/livekit")).andExpect(status().isUnauthorized());
         mvc.perform(get("/api/calls/active").header("Authorization", login("ADMIN")))
                 .andExpect(status().isForbidden()).andExpect(jsonPath("$.code").value("CALLS_DISABLED"));
+        mvc.perform(get("/api/calls/availability")).andExpect(status().isUnauthorized());
+        mvc.perform(get("/api/calls/availability").header("Authorization", login("USER")))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.available").value(false))
+                .andExpect(jsonPath("$.code").value("CALLS_DISABLED"));
         // Sans en-tête CORS, le navigateur cacherait le refus à l'application web.
         mvc.perform(get("/api/calls/history").header("Origin", "https://exemple.org")
                         .header("Authorization", "Bearer invalide"))

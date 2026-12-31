@@ -9,16 +9,18 @@ interface CallButtonsProps {
 }
 
 export function CallButtons({ userId, name }: CallButtonsProps) {
-  const { call, startCall } = useCalls();
+  const { call, startCall, availability } = useCalls();
   const busy = !!call && call.phase !== "ended";
+  const disabled = busy || !availability?.available;
+  const reason = availability?.message;
   return (
     <>
       <Button
         size="sm"
         variant="outline"
-        disabled={busy}
+        disabled={disabled}
         aria-label={`Appel audio : ${name}`}
-        title="Appel audio"
+        title={reason ?? "Appel audio"}
         onClick={() => startCall(userId, name, "AUDIO")}
       >
         <Phone className="h-3.5 w-3.5" />
@@ -26,9 +28,9 @@ export function CallButtons({ userId, name }: CallButtonsProps) {
       <Button
         size="sm"
         variant="outline"
-        disabled={busy}
+        disabled={disabled}
         aria-label={`Appel vidéo : ${name}`}
-        title="Appel vidéo"
+        title={reason ?? "Appel vidéo"}
         onClick={() => startCall(userId, name, "VIDEO")}
       >
         <Video className="h-3.5 w-3.5" />

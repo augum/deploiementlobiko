@@ -65,7 +65,9 @@ public class SecurityConfig {
     public SecurityFilterChain apiSecurity(HttpSecurity http, ObjectMapper mapper,
                                            UtilisateurRepository users, RoleRepository roles) throws Exception {
         if (!callsEnabled) {
-            http.authorizeHttpRequests(a -> a.requestMatchers(CALL_PATHS).denyAll());
+            http.authorizeHttpRequests(a -> a
+                    .requestMatchers(HttpMethod.GET, "/api/calls/availability").authenticated()
+                    .requestMatchers(CALL_PATHS).denyAll());
         }
         return http
                 .securityMatcher(PROTECTED_PATHS)

@@ -26,6 +26,7 @@ Unless marked public, send `Authorization: Bearer <JWT>`. Any `callerId` sent by
 | `POST /api/calls/{ref}/cancel` | caller, before the answer | Call details |
 | `POST /api/calls/{ref}/end` | either, after the answer | Call details |
 | `POST /api/calls/{ref}/token` | participant of an active call | Call access, to rejoin after a crash or network loss |
+| `GET /api/calls/availability` | anyone logged in | `available`, plus `code` (`CALLS_DISABLED` or `LIVEKIT_UNAVAILABLE`) and `message` when false. Answers even when calls are off |
 | `GET /api/calls/{ref}` | participants | Call details |
 | `GET /api/calls/active` | self | List of call details |
 | `GET /api/calls/history` | self | Page of call details |

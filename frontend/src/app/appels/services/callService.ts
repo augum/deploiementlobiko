@@ -51,6 +51,13 @@ export interface CallDetails {
   endReason: CallEndReason | null;
 }
 
+/** CallAvailabilityDto. code : CALLS_DISABLED ou LIVEKIT_UNAVAILABLE, null si disponible. */
+export interface CallAvailability {
+  available: boolean;
+  code: string | null;
+  message: string | null;
+}
+
 export interface CallHistoryPage {
   content: CallDetails[];
   page: number;
@@ -77,6 +84,8 @@ const act = <T>(ref: string, action: CallAction) =>
   api.post<T>(`/api/calls/${ref}/${action}`, undefined, quiet).then((r) => r.data);
 
 export const callService = {
+  availability: () =>
+    api.get<CallAvailability>("/api/calls/availability", quiet).then((r) => r.data),
   initiate: (receiverId: number, callType: CallType) =>
     api
       .post<CallAccess>("/api/calls/initiate", { receiverId, callType }, quiet)

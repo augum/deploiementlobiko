@@ -68,6 +68,10 @@ For iOS, also upload an APNs key in Firebase, under Cloud Messaging.
 
 ## 5. Check
 
+The backend log must show `Appels activés, LiveKit répond`. `Appels activés mais impossibles` means LiveKit is stopped, not on `traefik-proxy`, or uses another key or secret. `Appels désactivés` means `CALLS_ENABLED` did not reach the container.
+
+`GET /api/calls/availability` (with a token) gives the same answer at any time. The web app uses it to enable the call buttons. It does not test DNS, TLS or the media ports: the steps below do.
+
 1. Log in through Swagger with two accounts (`POST /api/auth/login`) and call `POST /api/calls/initiate`.
 2. Open <https://meet.livekit.io>, tab "Custom", and enter the `livekitUrl` and `token` from the response.
 3. Accept with the second account and join the same way from another network, such as a phone on mobile data.
