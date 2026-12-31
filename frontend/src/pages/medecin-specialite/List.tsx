@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { useAuth } from "@/auth/AuthContext";
 import { Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
@@ -21,6 +22,8 @@ export function MedecinSpecialiteList() {
   const medecins = useAppSelector((s) => s.medecins.items);
   const specialites = useAppSelector((s) => s.specialites.items);
 
+  const canEdit = useAuth().can("edit");
+  const [saving, setSaving] = useState(false);
   const [open, setOpen] = useState(false);
   const [idMedecin, setIdMedecin] = useState<string>("");
   const [idSpecialite, setIdSpecialite] = useState<string>("");
@@ -33,6 +36,7 @@ export function MedecinSpecialiteList() {
 
   const save = async () => {
     if (!idMedecin || !idSpecialite) return toast.error("Sélectionnez médecin et spécialité");
+    setSaving(true);
     try {
       await dispatch(createMedecinSpecialite({
         idMedecin: Number(idMedecin),
@@ -42,7 +46,7 @@ export function MedecinSpecialiteList() {
       setOpen(false);
       setIdMedecin("");
       setIdSpecialite("");
-    } catch { /* handled */ }
+    } catch { /* handled */ } finally { setSaving(false); }
   };
 
   return (
@@ -50,17 +54,17 @@ export function MedecinSpecialiteList() {
       <PageHeader
         title="Médecin ↔ Spécialité"
         description="Associez plusieurs spécialités à un médecin."
-        actions={<Button onClick={() => setOpen(true)}><Plus className="h-4 w-4" /> Nouvelle association</Button>}
+        actions={canEdit && <Button onClick={() => setOpen(true)}><Plus className="h-4 w-4" /> Nouvelle association</Button>}
       />
       <DataTable
         data={items}
         loading={status === "loading"}
         columns={[
-          { key: "nom", header: "Nom", accessor: (r: any) => r.medecin?.nom ?? "—" },
-          { key: "prenom", header: "Prénom", accessor: (r: any) => r.medecin?.prenom ?? "—" },
-          { key: "specialite", header: "Spécialité", accessor: (r: any) => r.specialisation?.nom ?? "—" },
+          { key: "nom", header: "Nom", accessor: (r) => r.medecin?.nom ?? "—" },
+          { key: "prenom", header: "Prénom", accessor: (r) => r.medecin?.prenom ?? "—" },
+          { key: "specialite", header: "Spécialité", accessor: (r) => r.specialisation?.nom ?? "—" },
         ]}
-        searchAccessors={[(r: any) => r.medecin?.nom, (r: any) => r.specialisation?.nom]}
+        searchAccessors={[(r) => r.medecin?.nom, (r) => r.specialisation?.nom]}
       />
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent>
@@ -91,7 +95,7 @@ export function MedecinSpecialiteList() {
           </div>
           <DialogFooter>
             <Button variant="outline" onClick={() => setOpen(false)}>Annuler</Button>
-            <Button onClick={save}>Créer</Button>
+            <Button onClick={save} disabled={saving}>Créer</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>

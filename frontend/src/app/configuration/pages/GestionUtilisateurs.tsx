@@ -4,11 +4,18 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { PageHeader } from "@/components/common/PageHeader";
 import { DataTable, type Column } from "@/components/common/DataTable";
+import { useAuth } from "@/auth/AuthContext";
+import { CallButtons } from "@/app/appels/components/CallButtons";
 import { UtilisateurForm } from "../components/UtilisateurForm";
 import { roleService, type Role } from "../services/roleService";
-import { utilisateurService, type Utilisateur, type UtilisateurPayload } from "../services/utilisateurService";
+import {
+  utilisateurService,
+  type Utilisateur,
+  type UtilisateurPayload,
+} from "../services/utilisateurService";
 
 export function GestionUtilisateurs() {
+  const { user: me } = useAuth();
   const [items, setItems] = useState<Utilisateur[]>([]);
   const [roles, setRoles] = useState<Role[]>([]);
   const [rolesLoading, setRolesLoading] = useState(true);
@@ -66,9 +73,24 @@ export function GestionUtilisateurs() {
   };
 
   const columns: Column<Utilisateur>[] = [
-    { key: "nom", header: "Nom", accessor: (u) => <span className="font-medium">{u.nom}</span>, sortValue: (u) => u.nom ?? "" },
-    { key: "postnom", header: "Postnom", accessor: (u) => u.postnom || "—", sortValue: (u) => u.postnom ?? "" },
-    { key: "prenom", header: "Prénom", accessor: (u) => u.prenom || "—", sortValue: (u) => u.prenom ?? "" },
+    {
+      key: "nom",
+      header: "Nom",
+      accessor: (u) => <span className="font-medium">{u.nom}</span>,
+      sortValue: (u) => u.nom ?? "",
+    },
+    {
+      key: "postnom",
+      header: "Postnom",
+      accessor: (u) => u.postnom || "—",
+      sortValue: (u) => u.postnom ?? "",
+    },
+    {
+      key: "prenom",
+      header: "Prénom",
+      accessor: (u) => u.prenom || "—",
+      sortValue: (u) => u.prenom ?? "",
+    },
     { key: "login", header: "Login", accessor: (u) => u.login, sortValue: (u) => u.login ?? "" },
     { key: "role", header: "Rôle", accessor: (u) => roleLabel(u), sortValue: (u) => roleLabel(u) },
   ];
@@ -79,7 +101,12 @@ export function GestionUtilisateurs() {
         title="Utilisateurs"
         description="Consultez, créez et modifiez les utilisateurs de l'application."
         actions={
-          <Button onClick={() => { setEditing(null); setOpen(true); }}>
+          <Button
+            onClick={() => {
+              setEditing(null);
+              setOpen(true);
+            }}
+          >
             <Plus className="mr-2 h-4 w-4" /> Nouvel utilisateur
           </Button>
         }
@@ -89,12 +116,30 @@ export function GestionUtilisateurs() {
           data={items}
           columns={columns}
           loading={loading}
-          searchAccessors={[(u) => u.nom, (u) => u.prenom, (u) => u.postnom, (u) => u.login, (u) => roleLabel(u)]}
+          searchAccessors={[
+            (u) => u.nom,
+            (u) => u.prenom,
+            (u) => u.postnom,
+            (u) => u.login,
+            (u) => roleLabel(u),
+          ]}
           emptyMessage="Aucun utilisateur"
           rowActions={(u) => (
-            <Button size="sm" variant="outline" onClick={() => { setEditing(u); setOpen(true); }}>
-              <Pencil className="mr-1 h-3.5 w-3.5" /> Modifier
-            </Button>
+            <div className="flex justify-end gap-1">
+              {u.id != null && u.id !== me?.id && (
+                <CallButtons userId={u.id} name={[u.prenom, u.nom].filter(Boolean).join(" ")} />
+              )}
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={() => {
+                  setEditing(u);
+                  setOpen(true);
+                }}
+              >
+                <Pencil className="mr-1 h-3.5 w-3.5" /> Modifier
+              </Button>
+            </div>
           )}
         />
       </div>
@@ -102,6 +147,7 @@ export function GestionUtilisateurs() {
         open={open}
         utilisateur={editing}
         roles={roles}
+        usedLogins={items.map((u) => u.login?.trim().toLowerCase())}
         rolesLoading={rolesLoading}
         rolesError={rolesError}
         saving={saving}

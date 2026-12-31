@@ -8,8 +8,10 @@ import lobiko.com.mappers.UtilisateurMapper;
 import lobiko.com.repositories.RoleRepository;
 import lobiko.com.repositories.UtilisateurRepository;
 import lombok.AllArgsConstructor;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.util.List;
 import java.util.Optional;
@@ -22,6 +24,7 @@ public class UtilsateurServiceImpl implements UtilsateurService {
     private UtilisateurRepository repository;
     private UtilisateurMapper mapper;
     private RoleRepository roleRepository;
+    private PasswordHasher hasher;
     @Override
     public UtilisateurResponseDto save(UtilisateurRequestDto requestDto) {
 
@@ -34,6 +37,7 @@ public class UtilsateurServiceImpl implements UtilsateurService {
             );
         }
 
+        utilisateur.setPassword(hashNew(utilisateur.getPassword()));
         Utilisateur saved = repository.save(utilisateur);
          Role role = roleRepository.findById(saved.getId_role()).get();
          saved.setRole(role);
@@ -55,10 +59,9 @@ public class UtilsateurServiceImpl implements UtilsateurService {
         u.setPostnom(utilisateurFromDto.getPostnom());
         u.setId_role(utilisateurFromDto.getId_role());
 
-        // À traiter avec prudence : ne pas enregistrer un mot de passe en clair.
         if (utilisateurFromDto.getPassword() != null
                 && !utilisateurFromDto.getPassword().isBlank()) {
-            u.setPassword(utilisateurFromDto.getPassword());
+            u.setPassword(hashNew(utilisateurFromDto.getPassword()));
         }
 
         Utilisateur utilisateurModifie = repository.save(u);
@@ -66,6 +69,14 @@ public class UtilsateurServiceImpl implements UtilsateurService {
         utilisateurModifie.setRole(role);
         return mapper.toUtilisateurResponseDto(utilisateurModifie);
     }
+
+    private String hashNew(String password) {
+        if (hasher.isTooLong(password)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Mot de passe trop long (72 octets au maximum).");
+        }
+        return hasher.hash(password);
+    }
+
     @Override
     public List<UtilisateurResponseDto> utilisateurList() {
         List<Utilisateur> list = repository.findAll();

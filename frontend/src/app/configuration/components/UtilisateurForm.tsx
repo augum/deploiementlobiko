@@ -12,6 +12,8 @@ interface Props {
   open: boolean;
   utilisateur: Utilisateur | null;
   roles: Role[];
+  /** Logins déjà pris, en minuscules : le backend ne vérifie pas l'unicité ici. */
+  usedLogins?: string[];
   rolesLoading?: boolean;
   rolesError?: boolean;
   saving: boolean;
@@ -21,7 +23,7 @@ interface Props {
 
 const empty = { nom: "", postnom: "", prenom: "", login: "", password: "", id_role: "" };
 
-export function UtilisateurForm({ open, utilisateur, roles, rolesLoading = false, rolesError = false, saving, onClose, onSubmit }: Props) {
+export function UtilisateurForm({ open, utilisateur, roles, usedLogins = [], rolesLoading = false, rolesError = false, saving, onClose, onSubmit }: Props) {
   const [f, setF] = useState(empty);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const isEdit = !!utilisateur?.id;
@@ -51,7 +53,9 @@ export function UtilisateurForm({ open, utilisateur, roles, rolesLoading = false
     const err: Record<string, string> = {};
     if (!f.nom.trim()) err.nom = "Le nom est obligatoire.";
     if (!f.login.trim()) err.login = "Le login est obligatoire.";
-    if (!isEdit && !f.password) err.password = "Le mot de passe est obligatoire.";
+    else if (!isEdit && usedLogins.includes(f.login.trim().toLowerCase())) err.login = "Ce login est déjà utilisé.";
+    if (!isEdit && !f.password.trim()) err.password = "Le mot de passe est obligatoire.";
+    else if (new TextEncoder().encode(f.password).length > 72) err.password = "Le mot de passe est trop long.";
     if (!f.id_role) err.id_role = "Le rôle est obligatoire.";
     setErrors(err);
     if (Object.keys(err).length) return;
@@ -63,15 +67,15 @@ export function UtilisateurForm({ open, utilisateur, roles, rolesLoading = false
       login: f.login.trim(),
       id_role: Number(f.id_role),
     };
-    if (f.password) payload.password = f.password;
-    else if (isEdit && utilisateur?.password) payload.password = utilisateur.password;
+    // En modification, un mot de passe absent est conservé par le backend.
+    if (f.password.trim()) payload.password = f.password;
     onSubmit(payload);
   };
 
-  const field = (k: keyof typeof empty, label: string, type = "text") => (
+  const field = (k: keyof typeof empty, label: string, type = "text", disabled = false) => (
     <div className="space-y-1.5">
       <Label htmlFor={k}>{label}</Label>
-      <Input id={k} type={type} value={f[k]} onChange={(e) => set(k, e.target.value)} />
+      <Input id={k} type={type} disabled={disabled} autoComplete={type === "password" ? "new-password" : "off"} value={f[k]} onChange={(e) => set(k, e.target.value)} />
       {errors[k] && <p className="text-sm text-destructive">{errors[k]}</p>}
     </div>
   );
@@ -86,8 +90,8 @@ export function UtilisateurForm({ open, utilisateur, roles, rolesLoading = false
           <div className="grid gap-3 sm:grid-cols-2">
             {field("nom", "Nom *")}
             {field("postnom", "Postnom")}
-            {field("prenom", "Prénom")}
-            {field("login", "Login *")}
+            {field("prenom", "Prénom", "text", isEdit)}
+            {field("login", "Login *", "text", isEdit)}
             {field("password", isEdit ? "Mot de passe (laisser vide pour conserver)" : "Mot de passe *", "password")}
             <div className="space-y-1.5">
               <Label htmlFor="id_role">Sélectionner un rôle *</Label>
@@ -118,6 +122,11 @@ export function UtilisateurForm({ open, utilisateur, roles, rolesLoading = false
               {errors.id_role && <p className="text-sm text-destructive">{errors.id_role}</p>}
             </div>
           </div>
+          {isEdit && (
+            <p className="text-xs text-muted-foreground">
+              Le prénom et le login ne sont pas modifiables après la création.
+            </p>
+          )}
           <DialogFooter>
             <Button type="button" variant="outline" onClick={onClose} disabled={saving}>Annuler</Button>
             <Button type="submit" disabled={saving}>

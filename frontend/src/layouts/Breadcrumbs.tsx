@@ -11,6 +11,10 @@ const labels: Record<string, string> = {
   "medecin-specialite": "Médecin ↔ Spécialité",
   "hopital-specialite": "Hôpital ↔ Spécialité",
   nouveau: "Nouveau",
+  appels: "Appels",
+  configuration: "Configuration",
+  roles: "Rôles",
+  utilisateurs: "Utilisateurs",
 };
 
 export function Breadcrumbs() {

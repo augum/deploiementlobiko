@@ -1,0 +1,68 @@
+# Serveur LiveKit de Lobiko, déployable séparément du backend.
+# Guide complet : backend/docs/LIVEKIT_DEPLOYMENT_UBUNTU.md
+# Les secrets viennent du fichier .env (non versionné) : cp .env.example .env
+name: lobiko-livekit
+
+services:
+  livekit:
+    image: livekit/livekit-server:v1.14.1
+    container_name: lobiko-livekit
+    restart: unless-stopped
+    environment:
+      LIVEKIT_KEYS: |
+        ${LIVEKIT_API_KEY:?manquant}: ${LIVEKIT_API_SECRET:?manquant}
+        ${LIVEKIT_WEBHOOK_KEY:?manquant}: ${LIVEKIT_WEBHOOK_SECRET:?manquant}
+      LIVEKIT_CONFIG: |
+        port: 7880
+        rtc:
+          tcp_port: 7881
+          udp_port: 7882
+          use_external_ip: false
+          node_ip: ${LIVEKIT_NODE_IP:?manquant}
+        room:
+          # Une salle supprimée ne peut pas être recréée avec un ancien jeton.
+          auto_create: false
+          max_participants: 2
+        turn:
+          enabled: true
+          domain: ${LIVEKIT_TURN_DOMAIN:?manquant}
+          udp_port: 3478
+          # TURN/TLS sur 443 : Traefik termine TLS puis transmet en clair au conteneur.
+          tls_port: 443
+          external_tls: true
+        webhook:
+          api_key: ${LIVEKIT_WEBHOOK_KEY}
+          urls:
+            - ${LIVEKIT_WEBHOOK_URL:-http://lobiko-backend:8080/api/calls/webhooks/livekit}
+        prometheus:
+          port: 6789
+        logging:
+          level: info
+          json: true
+    ports:
+      - "7881:7881/tcp"   # WebRTC sur TCP (secours)
+      - "7882:7882/udp"   # WebRTC sur UDP (média)
+      - "3478:3478/udp"   # TURN/UDP
+    networks:
+      - traefik-proxy
+    labels:
+      - traefik.enable=true
+      - traefik.docker.network=traefik-proxy
+      # Signalisation et API : wss://LIVEKIT_DOMAIN
+      - traefik.http.routers.lobiko-livekit.rule=Host(`${LIVEKIT_DOMAIN:?manquant}`)
+      - traefik.http.routers.lobiko-livekit.entrypoints=websecure
+      - traefik.http.routers.lobiko-livekit.tls=true
+      - traefik.http.routers.lobiko-livekit.tls.certresolver=letsencrypt
+      - traefik.http.routers.lobiko-livekit.service=lobiko-livekit
+      - traefik.http.services.lobiko-livekit.loadbalancer.server.port=7880
+      # TURN/TLS : turns:LIVEKIT_TURN_DOMAIN:443
+      - traefik.tcp.routers.lobiko-turn.rule=HostSNI(`${LIVEKIT_TURN_DOMAIN}`)
+      - traefik.tcp.routers.lobiko-turn.entrypoints=websecure
+      - traefik.tcp.routers.lobiko-turn.tls=true
+      - traefik.tcp.routers.lobiko-turn.tls.certresolver=letsencrypt
+      - traefik.tcp.routers.lobiko-turn.service=lobiko-turn
+      - traefik.tcp.services.lobiko-turn.loadbalancer.server.port=443
+
+networks:
+  traefik-proxy:
+    external: true

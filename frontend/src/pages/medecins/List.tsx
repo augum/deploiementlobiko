@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { useAuth } from "@/auth/AuthContext";
 import { Link, useNavigate } from "react-router-dom";
 import { Plus, Eye } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -12,9 +13,9 @@ import { PageHeader } from "@/components/common/PageHeader";
 import { DataTable } from "@/components/common/DataTable";
 import { useAppDispatch, useAppSelector } from "@/store";
 import { fetchMedecins, createMedecin, fetchSpecialites, fetchHopitaux } from "@/store/slices";
-import type { Medecin } from "@/types/models";
+import type { Medecin, WithTel } from "@/types/models";
 
-const empty: Medecin = { nom: "" };
+const empty: WithTel<Medecin> = { nom: "" };
 
 export function MedecinsList() {
   const dispatch = useAppDispatch();
@@ -23,7 +24,8 @@ export function MedecinsList() {
   const specialites = useAppSelector((s) => s.specialites.items);
   const hopitaux = useAppSelector((s) => s.hopitaux.items);
   const [open, setOpen] = useState(false);
-  const [form, setForm] = useState<Medecin>(empty);
+  const [form, setForm] = useState<WithTel<Medecin>>(empty);
+  const canEdit = useAuth().can("edit");
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
@@ -54,7 +56,7 @@ export function MedecinsList() {
         title="Médecins"
         description="Annuaire des médecins."
         actions={
-          <Button onClick={() => { setForm(empty); setOpen(true); }}>
+          canEdit && <Button onClick={() => { setForm(empty); setOpen(true); }}>
             <Plus className="h-4 w-4" /> Nouveau médecin
           </Button>
         }
@@ -62,12 +64,11 @@ export function MedecinsList() {
       <DataTable
         data={items}
         loading={status === "loading"}
-        searchKeys={["nom", "prenom", "specialite", "hopital", "cnom", "tel"]}
+        searchKeys={["nom", "prenom", "specialite", "hopital", "cnom"]}
         columns={[
           { key: "nom", header: "Nom", accessor: (r) => <span className="font-medium">{r.prenom} {r.nom}</span> },
           { key: "specialite", header: "Spécialité", accessor: (r) => r.specialite || "—" },
           { key: "hopital", header: "Hôpital", accessor: (r) => r.hopital || "—" },
-          { key: "tel", header: "Téléphone", accessor: (r) => r.tel || "—" },
           { key: "cnom", header: "CNOM", accessor: (r) => r.cnom || "—" },
         ]}
         rowActions={(row) => (
@@ -84,7 +85,7 @@ export function MedecinsList() {
           <div className="grid gap-3 sm:grid-cols-2">
             <div className="space-y-1.5"><Label>Nom *</Label><Input value={form.nom} onChange={(e) => setForm({ ...form, nom: e.target.value })} /></div>
             <div className="space-y-1.5"><Label>Prénom</Label><Input value={form.prenom || ""} onChange={(e) => setForm({ ...form, prenom: e.target.value })} /></div>
-            <div className="space-y-1.5"><Label>Téléphone</Label><Input value={form.tel || ""} onChange={(e) => setForm({ ...form, tel: e.target.value })} /></div>
+            <div className="space-y-1.5"><Label>Téléphone (non affiché ensuite)</Label><Input type="tel" autoComplete="off" value={form.tel || ""} onChange={(e) => setForm({ ...form, tel: e.target.value })} /></div>
             <div className="space-y-1.5"><Label>CNOM</Label><Input value={form.cnom || ""} onChange={(e) => setForm({ ...form, cnom: e.target.value })} /></div>
             <div className="space-y-1.5">
               <Label>Hôpital</Label>

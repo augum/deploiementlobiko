@@ -10,6 +10,11 @@ interface GeoLocationFieldProps {
   longitude?: number;
   localisation?: string;
   onChange: (v: { latitude?: number; longitude?: number; localisation?: string }) => void;
+  /** Demande la position dès l'affichage (création) ; sinon seulement sur clic. */
+  autoRequest?: boolean;
+  /** Champs que le backend n'enregistre pas en modification. */
+  coordinatesLocked?: boolean;
+  localisationLocked?: boolean;
 }
 
 export function GeoLocationField({
@@ -17,16 +22,20 @@ export function GeoLocationField({
   longitude,
   localisation,
   onChange,
+  autoRequest = true,
+  coordinatesLocked = false,
+  localisationLocked = false,
 }: GeoLocationFieldProps) {
-  const geo = useGeolocation(true);
+  const geo = useGeolocation(autoRequest);
 
   useEffect(() => {
     if (geo.status === "granted" && geo.latitude != null && geo.longitude != null) {
-      // only auto-fill if empty
+      // En création : ne remplit que les champs vides. En modification, la position
+      // n'est lue que sur demande explicite et remplace donc les coordonnées.
       onChange({
-        latitude: latitude ?? geo.latitude,
-        longitude: longitude ?? geo.longitude,
-        localisation: localisation || geo.commune || "",
+        latitude: autoRequest ? (latitude ?? geo.latitude) : geo.latitude,
+        longitude: autoRequest ? (longitude ?? geo.longitude) : geo.longitude,
+        localisation: localisationLocked ? localisation : localisation || geo.commune || "",
       });
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -39,26 +48,28 @@ export function GeoLocationField({
           <MapPin className="h-4 w-4 text-primary" />
           Géolocalisation
         </div>
-        <Button
-          type="button"
-          size="sm"
-          variant="ghost"
-          onClick={geo.request}
-          disabled={geo.status === "requesting"}
-        >
-          {geo.status === "requesting" ? (
-            <Loader2 className="h-4 w-4 animate-spin" />
-          ) : (
-            <RefreshCw className="h-4 w-4" />
-          )}
-          Actualiser
-        </Button>
+        {!coordinatesLocked && (
+          <Button
+            type="button"
+            size="sm"
+            variant="ghost"
+            onClick={geo.request}
+            disabled={geo.status === "requesting"}
+          >
+            {geo.status === "requesting" ? (
+              <Loader2 className="h-4 w-4 animate-spin" />
+            ) : (
+              <RefreshCw className="h-4 w-4" />
+            )}
+            {autoRequest ? "Actualiser" : "Utiliser ma position"}
+          </Button>
+        )}
       </div>
       {geo.status === "denied" && (
         <div className="flex items-start gap-2 rounded-md bg-warning/10 p-2 text-xs text-warning-foreground">
           <AlertCircle className="h-4 w-4 mt-0.5 text-warning" />
           <span>
-            Autorisation refusée. Saisissez la commune manuellement.
+            Position indisponible ou autorisation refusée. Saisissez les valeurs manuellement.
           </span>
         </div>
       )}
@@ -68,6 +79,7 @@ export function GeoLocationField({
           <Input
             type="number"
             step="any"
+            disabled={coordinatesLocked}
             value={latitude ?? ""}
             onChange={(e) =>
               onChange({
@@ -83,6 +95,7 @@ export function GeoLocationField({
           <Input
             type="number"
             step="any"
+            disabled={coordinatesLocked}
             value={longitude ?? ""}
             onChange={(e) =>
               onChange({
@@ -96,10 +109,9 @@ export function GeoLocationField({
         <div className="space-y-1.5">
           <Label className="text-xs">Commune / Localisation</Label>
           <Input
+            disabled={localisationLocked}
             value={localisation ?? ""}
-            onChange={(e) =>
-              onChange({ latitude, longitude, localisation: e.target.value })
-            }
+            onChange={(e) => onChange({ latitude, longitude, localisation: e.target.value })}
             placeholder="Ex: Limete"
           />
         </div>

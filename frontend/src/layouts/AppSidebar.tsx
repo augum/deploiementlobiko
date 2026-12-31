@@ -9,6 +9,7 @@ import {
   Link2,
   ShieldCheck,
   UserCog,
+  PhoneCall,
 } from "lucide-react";
 import {
   Sidebar,
@@ -34,6 +35,7 @@ const parametrage = [
 const metier = [
   { title: "Médecin ↔ Spécialité", url: "/associations/medecin-specialite", icon: Users },
   { title: "Hôpital ↔ Spécialité", url: "/associations/hopital-specialite", icon: Link2 },
+  { title: "Appels", url: "/appels", icon: PhoneCall },
 ];
 
 // Menu Configuration — ajouter ici les futurs modules de configuration

@@ -38,9 +38,9 @@ public class BanqueServiceImpl implements BanqueService {
     public BanqueResponseDto update(Long id, BanqueRequestDto requestDto) {
         Banque banque = banqueMapper.fromBanqueRequestDto(requestDto);
         Banque getBanque = BanqueRepository.findById(id).orElse(null);
-          getBanque.setMail(banque.getNom());
+          getBanque.setNom(banque.getNom());
           getBanque.setAdresse(banque.getAdresse());
-          getBanque.setMail(getBanque.getMail());
+          getBanque.setMail(banque.getMail());
           //getBanque.setLocalisation(getBanque.getLocalisation());
           getBanque.setLatitude(banque.getLatitude());
           getBanque.setLongitude(banque.getLongitude());
@@ -78,7 +78,6 @@ public class BanqueServiceImpl implements BanqueService {
 
        System.out.println("Photo créée : " + destination.toAbsolutePath());
 
-       getBanque.setLocalisation(fileName);
 
        BanqueRepository.save(getBanque);
    }

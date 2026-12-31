@@ -17,7 +17,6 @@ public class UtilisateurResponseDto {
     private String postnom;
     private String prenom;
     private String login;
-    private String password;
     private Long id_role;
     @Transient
     private Role role;

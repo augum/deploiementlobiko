@@ -3,12 +3,17 @@ import { Upload, ImageIcon, X, Loader2, RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
 import { toast } from "sonner";
+import { errorMessage } from "@/services/api";
+
+// Limite par défaut de Spring Boot (spring.servlet.multipart.max-file-size), non modifiée par le backend.
+const MAX_SIZE = 1024 * 1024;
 
 interface ImageUploadProps {
   /** URL where the photo would be fetched from, or null/undefined if unknown. */
   photoUrl?: string | null;
   onUpload: (file: File, onProgress: (p: number) => void) => Promise<void>;
   entityLabel?: string;
+  readOnly?: boolean;
 }
 
 /**
@@ -23,7 +28,7 @@ interface ImageUploadProps {
  *    de la remplacer.
  *  - Après un upload réussi, la photo affichée est rafraîchie automatiquement.
  */
-export function ImageUpload({ photoUrl, onUpload, entityLabel = "l'entité" }: ImageUploadProps) {
+export function ImageUpload({ photoUrl, onUpload, entityLabel = "l'entité", readOnly = false }: ImageUploadProps) {
   const inputRef = useRef<HTMLInputElement>(null);
   const [preview, setPreview] = useState<string | null>(null);
   const [checking, setChecking] = useState<boolean>(Boolean(photoUrl));
@@ -65,16 +70,22 @@ export function ImageUpload({ photoUrl, onUpload, entityLabel = "l'entité" }: I
       toast.error("Veuillez sélectionner une image");
       return;
     }
+    if (file.size > MAX_SIZE) {
+      toast.error("Image trop volumineuse : 1 Mo au maximum.");
+      return;
+    }
     const localUrl = URL.createObjectURL(file);
+    const previous = preview;
     setPreview(localUrl);
     setUploading(true);
     setProgress(0);
     try {
       await onUpload(file, setProgress);
       toast.success(`Image de ${entityLabel} enregistrée`);
-    } catch (e: any) {
-      toast.error(`Échec de l'envoi: ${e?.message || "erreur"}`);
-      setPreview(null);
+    } catch (e) {
+      toast.error(`Échec de l'envoi : ${errorMessage(e)}`);
+      setPreview(previous);
+      URL.revokeObjectURL(localUrl);
     } finally {
       setUploading(false);
       setProgress(0);
@@ -92,12 +103,12 @@ export function ImageUpload({ photoUrl, onUpload, entityLabel = "l'entité" }: I
           <button
             type="button"
             onClick={openPicker}
-            disabled={uploading}
+            disabled={uploading || readOnly}
             className="flex h-full w-full flex-col items-center justify-center gap-2 bg-gradient-to-br from-muted/40 to-muted/10 text-muted-foreground transition-colors hover:text-primary"
           >
             <ImageIcon className="h-12 w-12 opacity-60" />
             <span className="text-sm font-medium">Aucune image</span>
-            <span className="text-xs">Cliquez pour en ajouter une</span>
+            {!readOnly && <span className="text-xs">Cliquez pour en ajouter une (1 Mo max.)</span>}
           </button>
         )}
         {uploading && (
@@ -112,7 +123,7 @@ export function ImageUpload({ photoUrl, onUpload, entityLabel = "l'entité" }: I
           <p className="mt-1 text-xs text-muted-foreground">{progress}%</p>
         </div>
       )}
-      <div className="flex gap-2">
+      <div className={readOnly ? "hidden" : "flex gap-2"}>
         <input
           ref={inputRef}
           type="file"

@@ -14,14 +14,24 @@ import { NotFound } from "@/pages/NotFound";
 import { GestionRoles } from "@/app/configuration/pages/GestionRoles";
 import { GestionUtilisateurs } from "@/app/configuration/pages/GestionUtilisateurs";
 import { Login } from "@/pages/auth/Login";
+import { Register } from "@/pages/auth/Register";
+import { CallProvider } from "@/app/appels/CallContext";
+import { HistoriqueAppels } from "@/app/appels/pages/HistoriqueAppels";
 import { RequireAdmin, RequireAuth } from "@/auth/guards";
 
 export default function App() {
   return (
     <Routes>
       <Route path="/connexion" element={<Login />} />
+      <Route path="/inscription" element={<Register />} />
       <Route element={<RequireAuth />}>
-        <Route element={<AppLayout />}>
+        <Route
+          element={
+            <CallProvider>
+              <AppLayout />
+            </CallProvider>
+          }
+        >
           <Route path="/" element={<Dashboard />} />
           <Route path="/medecins" element={<MedecinsList />} />
           <Route path="/medecins/:id" element={<MedecinDetail />} />
@@ -32,7 +42,11 @@ export default function App() {
           <Route path="/specialites" element={<SpecialitesList />} />
           <Route path="/associations/medecin-specialite" element={<MedecinSpecialiteList />} />
           <Route path="/associations/hopital-specialite" element={<HopitalSpecialiteList />} />
-          <Route path="/associations" element={<Navigate to="/associations/medecin-specialite" replace />} />
+          <Route
+            path="/associations"
+            element={<Navigate to="/associations/medecin-specialite" replace />}
+          />
+          <Route path="/appels" element={<HistoriqueAppels />} />
           <Route element={<RequireAdmin />}>
             <Route path="/configuration/roles" element={<GestionRoles />} />
             <Route path="/configuration/utilisateurs" element={<GestionUtilisateurs />} />

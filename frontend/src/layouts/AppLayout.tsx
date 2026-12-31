@@ -7,12 +7,16 @@ import { Separator } from "@/components/ui/separator";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/auth/AuthContext";
 import { rolesOf } from "@/auth/authService";
+import { useCalls } from "@/app/appels/CallContext";
+import { CallOverlay } from "@/app/appels/components/CallOverlay";
 
 export function AppLayout() {
   const { user, logout } = useAuth();
+  const { leave } = useCalls();
   const navigate = useNavigate();
   const onLogout = async () => {
-    await logout();
+    await leave(); // raccroche tant que la session est encore valable
+    logout();
     navigate("/connexion", { replace: true });
   };
   return (
@@ -25,8 +29,12 @@ export function AppLayout() {
           <Breadcrumbs />
           <div className="ml-auto flex items-center gap-3">
             <div className="hidden text-right leading-tight sm:block">
-              <div className="text-sm font-medium">{user?.login}</div>
-              <div className="text-xs text-muted-foreground">{rolesOf(user).join(", ") || "Aucun rôle"}</div>
+              <div className="text-sm font-medium">
+                {[user?.prenom, user?.nom].filter(Boolean).join(" ")}
+              </div>
+              <div className="text-xs text-muted-foreground">
+                {rolesOf(user).join(", ") || "Aucun rôle"}
+              </div>
             </div>
             <Button variant="outline" size="sm" onClick={onLogout}>
               <LogOut className="h-4 w-4 sm:mr-2" />
@@ -38,6 +46,7 @@ export function AppLayout() {
           <Outlet />
         </main>
       </SidebarInset>
+      <CallOverlay />
     </SidebarProvider>
   );
 }

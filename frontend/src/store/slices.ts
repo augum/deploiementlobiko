@@ -19,6 +19,7 @@ import type {
   AssociationItem,
   HopitalSpecialite,
   MedecinSpecialite,
+  WithTel,
 } from "@/types/models";
 
 type Status = "idle" | "loading" | "succeeded" | "failed";
@@ -76,11 +77,11 @@ export const fetchHopitaux = createAsyncThunk("hopitaux/fetch", () =>
 );
 export const createHopital = createAsyncThunk(
   "hopitaux/create",
-  (data: Hopital) => hopitalService.create(data),
+  (data: WithTel<Hopital>) => hopitalService.create(data),
 );
 export const updateHopital = createAsyncThunk(
   "hopitaux/update",
-  ({ id, data }: { id: number; data: Hopital }) =>
+  ({ id, data }: { id: number; data: WithTel<Hopital> }) =>
     hopitalService.update(id, data),
 );
 const hopitalSlice = createSlice({
@@ -115,7 +116,7 @@ export const fetchBanques = createAsyncThunk("banques/fetch", () =>
 );
 export const createBanque = createAsyncThunk(
   "banques/create",
-  (data: Banque) => banqueService.create(data),
+  (data: WithTel<Banque>) => banqueService.create(data),
 );
 const banqueSlice = createSlice({
   name: "banques",
@@ -150,7 +151,7 @@ export const fetchMedecins = createAsyncThunk("medecins/fetch", () =>
 );
 export const createMedecin = createAsyncThunk(
   "medecins/create",
-  (data: Medecin) => medecinService.create(data),
+  (data: WithTel<Medecin>) => medecinService.create(data),
 );
 const medecinSlice = createSlice({
   name: "medecins",
@@ -186,7 +187,13 @@ export const fetchMedecinSpecialites = createAsyncThunk(
 );
 export const createMedecinSpecialite = createAsyncThunk(
   "medecinSpecialites/create",
-  (data: AssociationItem) => medecinSpecialiteService.create(data),
+  async (
+    data: Required<Pick<AssociationItem, "idMedecin" | "idSpecialite">>,
+    { dispatch },
+  ) => {
+    await medecinSpecialiteService.create(data);
+    await dispatch(fetchMedecinSpecialites());
+  },
 );
 const medecinSpecialiteSlice = createSlice({
   name: "medecinSpecialites",
@@ -204,9 +211,6 @@ const medecinSpecialiteSlice = createSlice({
       s.status = "failed";
       s.error = a.error.message;
     });
-    b.addCase(createMedecinSpecialite.fulfilled, (s, a) => {
-      s.items.push(a.payload);
-    });
   },
 });
 
@@ -216,7 +220,13 @@ export const fetchHopitalSpecialites = createAsyncThunk(
 );
 export const createHopitalSpecialite = createAsyncThunk(
   "hopitalSpecialites/create",
-  (data: AssociationItem) => hopitalSpecialiteService.create(data),
+  async (
+    data: Required<Pick<AssociationItem, "idHopital" | "idSpecialite">>,
+    { dispatch },
+  ) => {
+    await hopitalSpecialiteService.create(data);
+    await dispatch(fetchHopitalSpecialites());
+  },
 );
 const hopitalSpecialiteSlice = createSlice({
   name: "hopitalSpecialites",
@@ -233,9 +243,6 @@ const hopitalSpecialiteSlice = createSlice({
     b.addCase(fetchHopitalSpecialites.rejected, (s, a) => {
       s.status = "failed";
       s.error = a.error.message;
-    });
-    b.addCase(createHopitalSpecialite.fulfilled, (s, a) => {
-      s.items.push(a.payload);
     });
   },
 });

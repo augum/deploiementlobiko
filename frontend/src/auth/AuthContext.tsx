@@ -1,33 +1,45 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
-import { authService, rolesOf, type AuthUser } from "./authService";
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useState,
+  type ReactNode,
+} from "react";
+import {
+  authService,
+  rolesOf,
+  toAuthUser,
+  type AuthUser,
+  type RegisterPayload,
+} from "./authService";
+import { clearSession, getSession, isExpired, shouldRefresh } from "./session";
 
-type Permission = "configuration" | "delete";
+type Permission = "configuration" | "delete" | "edit";
 
 interface AuthState {
   user: AuthUser | null;
-  loading: boolean;
   isAdmin: boolean;
   can: (p: Permission) => boolean;
   login: (login: string, password: string) => Promise<AuthUser>;
-  logout: () => Promise<void>;
-  expire: () => void;
+  register: (data: RegisterPayload) => Promise<AuthUser>;
+  logout: () => void;
 }
 
 const Ctx = createContext<AuthState | null>(null);
 
 export function AuthProvider({ children }: { children: ReactNode }) {
-  const [user, setUser] = useState<AuthUser | null>(null);
-  const [loading, setLoading] = useState(true);
-
-  useEffect(() => {
-    authService.me().then(setUser).catch(() => setUser(null)).finally(() => setLoading(false));
-  }, []);
+  const [user, setUser] = useState<AuthUser | null>(() => {
+    const s = getSession();
+    return s ? toAuthUser(s) : null;
+  });
+  const userId = user?.id;
 
   const expire = useCallback(() => {
-    setUser((u) => {
-      if (u) sessionStorage.setItem("auth_expired", "1");
-      return null;
-    });
+    if (getSession()) sessionStorage.setItem("auth_expired", "1");
+    clearSession();
+    setUser(null);
   }, []);
 
   useEffect(() => {
@@ -35,43 +47,59 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return () => window.removeEventListener("auth:expired", expire);
   }, [expire]);
 
-  // Vérifie la session régulièrement et au retour sur l'onglet,
-  // pour déconnecter même si l'utilisateur ne fait aucune action.
+  // Prolonge la session à l'ouverture, puis à mi-vie du jeton ; déconnecte à
+  // l'expiration même si l'utilisateur ne fait aucune action.
   useEffect(() => {
-    if (!user) return;
-    const check = () =>
-      authService.me().catch((e) => {
-        if (e?.response?.status === 401) expire();
-      });
-    const id = window.setInterval(check, 60_000);
+    if (userId == null) return;
+    const refresh = () =>
+      authService
+        .refresh()
+        .then((u) => u && setUser(u))
+        .catch(() => {
+          /* 401 : traité par le client API ; sinon la session reste valable jusqu'à son terme */
+        });
+    const check = () => {
+      const s = getSession();
+      if (!s || isExpired(s)) expire();
+      else if (shouldRefresh(s)) refresh();
+    };
+    const s = getSession();
+    if (s && Date.now() - s.receivedAt > 60_000) refresh();
+    const id = window.setInterval(check, 30_000);
     const onVisible = () => document.visibilityState === "visible" && check();
     document.addEventListener("visibilitychange", onVisible);
     return () => {
       window.clearInterval(id);
       document.removeEventListener("visibilitychange", onVisible);
     };
-  }, [user, expire]);
+  }, [userId, expire]);
 
   const value = useMemo<AuthState>(() => {
-    const isAdmin = rolesOf(user).includes("ADMIN");
+    const roles = rolesOf(user);
+    const isAdmin = roles.includes("ADMIN");
+    // Comme dans le backend, un compte sans rôle a les droits minimaux d'un patient.
+    const isPatient = roles.length === 0 || roles.includes("PATIENT");
     return {
       user,
-      loading,
       isAdmin,
-      // ADMIN : tout. USER : pas de configuration ni de suppression.
-      can: () => isAdmin,
+      // ADMIN : tout. PATIENT : consultation. Autres rôles : ni configuration ni suppression.
+      can: (p) => isAdmin || (p === "edit" && !isPatient),
       login: async (l, p) => {
         const u = await authService.login(l, p);
         setUser(u);
         return u;
       },
-      logout: async () => {
-        try { await authService.logout(); } catch { /* session déjà fermée */ }
+      register: async (data) => {
+        const u = await authService.register(data);
+        setUser(u);
+        return u;
+      },
+      logout: () => {
+        authService.logout();
         setUser(null);
       },
-      expire,
     };
-  }, [user, loading, expire]);
+  }, [user]);
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

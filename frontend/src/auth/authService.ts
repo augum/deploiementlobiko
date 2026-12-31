@@ -1,63 +1,83 @@
-import { api } from "@/services/api";
-import type { Utilisateur } from "@/app/configuration/services/utilisateurService";
+import { AxiosError } from "axios";
+import { api, apiErrorCode, errorMessage } from "@/services/api";
+import { clearSession, getSession, saveSession, type AuthResponse, type Session } from "./session";
 
-// Connexion gérée entièrement côté interface :
-// on récupère tous les utilisateurs (GET /api/utilisateurs) puis on vérifie
-// que le couple login / mot de passe saisi correspond à un utilisateur.
-// La session est conservée dans sessionStorage (onglet courant uniquement).
 export interface AuthUser {
   id: number;
-  login: string;
   nom?: string;
   prenom?: string;
-  role?: { id?: number; libelle?: string } | null;
-  roles?: { id?: number; libelle?: string }[];
+  role?: string;
 }
 
-const SESSION_KEY = "medicare_auth_user";
-const opts = { skipErrorToast: true } as any;
-
-function toAuthUser(u: Utilisateur): AuthUser {
-  return { id: u.id!, login: u.login, nom: u.nom, prenom: u.prenom, role: u.role ?? null };
+// RegisterRequestDto : le rôle n'est pas accepté, le compte créé est toujours PATIENT.
+export interface RegisterPayload {
+  nom: string;
+  postnom?: string;
+  prenom: string;
+  login: string;
+  password: string;
 }
 
-// Erreur avec statut 401 simulé : la page de connexion affiche
-// « Login ou mot de passe incorrect ».
-function invalidCredentials(): never {
-  throw { response: { status: 401, data: null }, isAxiosError: true };
-}
+const quiet = { skipErrorToast: true };
+
+export const toAuthUser = (s: Session): AuthUser => ({
+  id: s.id,
+  nom: s.nom ?? undefined,
+  prenom: s.prenom ?? undefined,
+  role: s.role ?? undefined,
+});
+
+let refreshing: Promise<AuthUser | null> | null = null;
 
 export const authService = {
-  login: async (login: string, password: string): Promise<AuthUser> => {
-    const users = await api.get<Utilisateur[]>("/api/utilisateurs", opts).then((r) => r.data);
-    const match = (users ?? []).find(
-      (u) => u.login?.trim().toLowerCase() === login.toLowerCase() && u.password === password
-    );
-    if (!match) invalidCredentials();
-    const authUser = toAuthUser(match);
-    sessionStorage.setItem(SESSION_KEY, JSON.stringify(authUser));
-    return authUser;
+  login: (login: string, password: string) =>
+    api
+      .post<AuthResponse>("/api/auth/login", { login, password }, quiet)
+      .then((r) => toAuthUser(saveSession(r.data))),
+
+  register: (data: RegisterPayload) =>
+    api
+      .post<AuthResponse>("/api/auth/register", data, quiet)
+      .then((r) => toAuthUser(saveSession(r.data))),
+
+  /** Prolonge la session. Renvoie null si l'utilisateur s'est déconnecté entre-temps. */
+  refresh: () => {
+    const token = getSession()?.token;
+    refreshing ??= api
+      .post<AuthResponse>("/api/auth/refresh", undefined, quiet)
+      .then((r) => (getSession()?.token === token ? toAuthUser(saveSession(r.data)) : null))
+      .finally(() => {
+        refreshing = null;
+      });
+    return refreshing;
   },
-  me: (): Promise<AuthUser> => {
-    const raw = sessionStorage.getItem(SESSION_KEY);
-    if (!raw) return Promise.reject({ response: { status: 401 } });
-    try {
-      return Promise.resolve(JSON.parse(raw) as AuthUser);
-    } catch {
-      sessionStorage.removeItem(SESSION_KEY);
-      return Promise.reject({ response: { status: 401 } });
-    }
-  },
-  logout: (): Promise<void> => {
-    sessionStorage.removeItem(SESSION_KEY);
-    return Promise.resolve();
-  },
+
+  // Le backend n'a pas d'endpoint de déconnexion : le jeton est simplement oublié.
+  logout: () => clearSession(),
 };
 
+/**
+ * Message pour les pages de connexion et d'inscription. Quand le module d'authentification
+ * est désactivé (CALLS_ENABLED=false), le backend répond 403 sans en-têtes CORS : le
+ * navigateur ne voit alors qu'une erreur réseau. Un endpoint public permet de distinguer
+ * ce cas d'un serveur réellement injoignable.
+ */
+export async function authErrorMessage(err: unknown): Promise<string> {
+  const response = (err as AxiosError).response;
+  const disabled = response
+    ? response.status === 403 && !apiErrorCode(err)
+    : await api.get("/api/specialites", quiet).then(
+        () => true,
+        () => false,
+      );
+  return disabled ? "La connexion n'est pas encore activée sur le serveur." : errorMessage(err);
+}
+
 export function rolesOf(u: AuthUser | null): string[] {
-  if (!u) return [];
-  const list = [u.role, ...(u.roles ?? [])]
-    .map((r) => r?.libelle?.toUpperCase().replace(/^ROLE_/, ""))
-    .filter(Boolean) as string[];
-  return Array.from(new Set(list));
+  const role = u?.role
+    ?.trim()
+    .toUpperCase()
+    .replace(/^ROLE_/, "")
+    .trim();
+  return role ? [role] : [];
 }

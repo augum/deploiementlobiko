@@ -81,7 +81,6 @@ public class HopitalServiceImpl implements HopitalService {
         // écrire le fichier
         Files.write(uploadPath.resolve(fileName), file.getBytes());
 
-        hopital.setLocalisation(fileName);
         repository.save(hopital);
 
     }
