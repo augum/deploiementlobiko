@@ -16,7 +16,7 @@ import java.util.concurrent.ThreadPoolExecutor;
 @Configuration
 @ConditionalOnCalls
 @EnableScheduling
-@EnableConfigurationProperties({CallProperties.class, LiveKitProperties.class, JwtProperties.class, FcmProperties.class})
+@EnableConfigurationProperties({CallProperties.class, LiveKitProperties.class, FcmProperties.class})
 public class CallConfig {
 
     @Bean

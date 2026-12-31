@@ -8,8 +8,13 @@ import org.springframework.validation.annotation.Validated;
 @Validated
 @ConfigurationProperties("lobiko.jwt")
 public record JwtProperties(
-        @NotNull @Size(min = 32, message = "doit contenir au moins 32 caractères") String secret,
+        // Facultatif, mais jamais trop court : voir SecurityConfig.jwtKey
+        @Pattern(regexp = "\\s*|.{32,}", message = "doit contenir au moins 32 caractères") String secret,
         @DefaultValue("604800") @Min(300) @Max(2592000) long ttlSeconds) {
+
+    public boolean hasSecret() {
+        return secret != null && !secret.isBlank();
+    }
 
     @Override
     public String toString() {

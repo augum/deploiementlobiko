@@ -2,7 +2,7 @@
 
 ## Fix before real patients use this
 
-Account management is closed: `/api/utilisateurs`, and creating or changing roles, require a JWT whose user has the `ADMIN` role. The role is read from the database on each request. Passwords are no longer returned. While the module is off, these routes answer 403.
+Account management is closed: `/api/utilisateurs`, and creating or changing roles, require a JWT whose user has the `ADMIN` role. The role is read from the database on each request. Passwords are no longer returned. These rules apply whether calls are on or off.
 
 Still open:
 

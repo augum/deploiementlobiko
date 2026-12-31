@@ -5,7 +5,6 @@ import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
-import lobiko.com.config.ConditionalOnCalls;
 import lobiko.com.dtos.AuthResponseDto;
 import lobiko.com.dtos.LoginRequestDto;
 import lobiko.com.dtos.RegisterRequestDto;
@@ -16,11 +15,10 @@ import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
 
 @RestController
-@ConditionalOnCalls
 @AllArgsConstructor
 @RequestMapping(path = "/api/auth")
 @CrossOrigin("*")
-@Tag(name = "Authentification", description = "Connexion et inscription pour les appels")
+@Tag(name = "Authentification", description = "Connexion et inscription")
 public class AuthController {
     private AuthService service;
 

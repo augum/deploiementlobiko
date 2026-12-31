@@ -1,6 +1,5 @@
 package lobiko.com.services;
 
-import lobiko.com.config.ConditionalOnCalls;
 import lobiko.com.config.JwtProperties;
 import lobiko.com.config.SecurityConfig;
 import lobiko.com.dtos.AuthResponseDto;
@@ -15,6 +14,9 @@ import lobiko.com.repositories.UtilisateurRepository;
 import org.springframework.security.oauth2.jose.jws.MacAlgorithm;
 import org.springframework.security.oauth2.jwt.*;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.TransactionDefinition;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import java.time.Duration;
 import java.time.Instant;
@@ -26,22 +28,23 @@ import java.util.Locale;
  * Connexion des utilisateurs existants et inscription des patients.
  */
 @Service
-@ConditionalOnCalls
 public class AuthServiceImpl implements AuthService {
     private final UtilisateurRepository users;
     private final RoleRepository roles;
-    private final CallLifecycleService lifecycle;
+    private final TransactionTemplate transaction;
     private final PasswordHasher hasher;
     private final JwtEncoder jwtEncoder;
     private final JwtProperties properties;
     private final RateLimiter rateLimiter = new RateLimiter();
     private final String dummyHash;
 
-    public AuthServiceImpl(UtilisateurRepository users, RoleRepository roles, CallLifecycleService lifecycle,
+    public AuthServiceImpl(UtilisateurRepository users, RoleRepository roles, PlatformTransactionManager transactionManager,
                            PasswordHasher hasher, JwtEncoder jwtEncoder, JwtProperties properties) {
         this.users = users;
         this.roles = roles;
-        this.lifecycle = lifecycle;
+        this.transaction = new TransactionTemplate(transactionManager);
+        // Après l'attente du verrou, on doit voir l'inscription validée par l'autre transaction.
+        this.transaction.setIsolationLevel(TransactionDefinition.ISOLATION_READ_COMMITTED);
         this.hasher = hasher;
         this.jwtEncoder = jwtEncoder;
         this.properties = properties;
@@ -77,7 +80,7 @@ public class AuthServiceImpl implements AuthService {
         String login = requestDto.getLogin().trim();
         String hash = hasher.hash(requestDto.getPassword());
         Long roleId = patientRoleId();
-        Utilisateur saved = lifecycle.inTransaction(() -> {
+        Utilisateur saved = transaction.execute(status -> {
             roles.lockById(roleId); // sérialise les inscriptions : pas deux fois le même login
             if (!users.findByLoginIgnoreCase(login).isEmpty()) {
                 throw new CallException(CallErrorCode.LOGIN_ALREADY_USED);
@@ -100,7 +103,7 @@ public class AuthServiceImpl implements AuthService {
     }
 
     private Long patientRoleId() {
-        return lifecycle.inTransaction(() -> {
+        return transaction.execute(status -> {
             List<Role> existing = roles.findByLibelleIgnoreCaseOrderById(ROLE_PATIENT);
             return existing.isEmpty() ? roles.save(new Role(null, ROLE_PATIENT)).getId() : existing.get(0).getId();
         });

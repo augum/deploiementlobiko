@@ -2,12 +2,12 @@
 
 ## Turn it on
 
-The module is **off by default**. While it is off, `/api/calls/**`, `/api/auth/**`, `/api/utilisateurs/**` and role changes answer 403, so nobody can log in to the web app. Everything else works as before. Once `CALLS_ENABLED=true`, the application refuses to start if a required value is missing or a secret is under 32 characters.
+The module is **off by default**. While it is off, `/api/calls/**` is refused (401 without a token, 403 `CALLS_DISABLED` with one). Login and account management work either way. Once `CALLS_ENABLED=true`, the application refuses to start if a required value is missing or a secret is under 32 characters.
 
 | Variable | Required | Default | Purpose |
 |---|---|---|---|
 | `CALLS_ENABLED` | yes | `false` | Turns the module on |
-| `JWT_SECRET` | yes | | Signs user tokens. `openssl rand -hex 32` |
+| `JWT_SECRET` | yes with calls, otherwise recommended | random at each start | Signs user tokens. Without it, everyone must log in again after a restart. `openssl rand -hex 32` |
 | `LIVEKIT_URL` | yes | | Public URL given to the app, `wss://...` |
 | `LIVEKIT_API_KEY`, `LIVEKIT_API_SECRET` | yes | | Same values as the LiveKit server |
 | `LIVEKIT_WEBHOOK_KEY`, `LIVEKIT_WEBHOOK_SECRET` | recommended | API key and secret | Key that signs webhooks |

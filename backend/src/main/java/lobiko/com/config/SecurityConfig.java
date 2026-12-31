@@ -10,7 +10,9 @@ import lobiko.com.entities.Utilisateur;
 import lobiko.com.exceptions.CallErrorCode;
 import lobiko.com.repositories.RoleRepository;
 import lobiko.com.repositories.UtilisateurRepository;
-import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpMethod;
@@ -28,33 +30,47 @@ import org.springframework.security.oauth2.jwt.*;
 import org.springframework.security.oauth2.server.resource.web.DefaultBearerTokenResolver;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.web.cors.CorsConfiguration;
 
 import javax.crypto.SecretKey;
 import javax.crypto.spec.SecretKeySpec;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
+import java.security.SecureRandom;
 
 /**
+ * Connexion et gestion des comptes fonctionnent même quand les appels sont désactivés.
  * Protège /api/calls, /api/auth, la gestion des comptes (/api/utilisateurs) et la
  * modification des rôles, réservées aux administrateurs. Aucune chaîne ne correspond
  * aux autres URL, qui restent publiques.
  */
+@Slf4j
 @Configuration
+@EnableConfigurationProperties(JwtProperties.class)
 public class SecurityConfig {
     public static final String JWT_ISSUER = "lobiko";
     private static final DefaultBearerTokenResolver BEARER = new DefaultBearerTokenResolver();
     private static final String[] PROTECTED_PATHS = {"/api/calls", "/api/calls/**", "/api/auth/**",
             "/api/utilisateurs", "/api/utilisateurs/**", "/api/roles", "/api/roles/**"};
+    private static final String[] CALL_PATHS = {"/api/calls", "/api/calls/**"};
     private static final String ROLE_ADMIN = "ADMIN";
 
+    private final boolean callsEnabled;
+
+    public SecurityConfig(@Value("${lobiko.calls.enabled:false}") String callsEnabled) {
+        this.callsEnabled = "true".equalsIgnoreCase(callsEnabled); // même règle que @ConditionalOnCalls
+    }
+
     @Bean
-    @ConditionalOnCalls
-    public SecurityFilterChain callsSecurity(HttpSecurity http, ObjectMapper mapper,
-                                             UtilisateurRepository users, RoleRepository roles) throws Exception {
+    public SecurityFilterChain apiSecurity(HttpSecurity http, ObjectMapper mapper,
+                                           UtilisateurRepository users, RoleRepository roles) throws Exception {
+        if (!callsEnabled) {
+            http.authorizeHttpRequests(a -> a.requestMatchers(CALL_PATHS).denyAll());
+        }
         return http
                 .securityMatcher(PROTECTED_PATHS)
                 .csrf(AbstractHttpConfigurer::disable) // API sans cookie ni session
-                .cors(Customizer.withDefaults())
+                .cors(c -> c.configurationSource(request -> cors()))
                 .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(a -> a
                         .requestMatchers(HttpMethod.POST, "/api/auth/login", "/api/auth/register").permitAll()
@@ -72,35 +88,39 @@ public class SecurityConfig {
                         .authenticationEntryPoint((req, res, e) -> write(mapper, req, res, CallErrorCode.UNAUTHENTICATED)))
                 .exceptionHandling(e -> e
                         .authenticationEntryPoint((req, res, ex) -> write(mapper, req, res, CallErrorCode.UNAUTHENTICATED))
-                        .accessDeniedHandler((req, res, ex) -> write(mapper, req, res, CallErrorCode.FORBIDDEN)))
+                        .accessDeniedHandler((req, res, ex) -> write(mapper, req, res,
+                                !callsEnabled && req.getRequestURI().startsWith("/api/calls")
+                                        ? CallErrorCode.CALLS_DISABLED : CallErrorCode.FORBIDDEN)))
                 .build();
     }
 
-    /** Module désactivé : tout est refusé. Évite aussi que Spring Boot verrouille l'API existante. */
+    /**
+     * Clé de signature des sessions. Sans JWT_SECRET, une clé aléatoire est créée à chaque
+     * démarrage : tout aussi sûre, mais les utilisateurs doivent se reconnecter après un redémarrage.
+     */
     @Bean
-    @ConditionalOnProperty(
-            name = "lobiko.calls.enabled", havingValue = "false", matchIfMissing = true)
-    public SecurityFilterChain callsDisabledSecurity(HttpSecurity http) throws Exception {
-        return http
-                .securityMatcher(PROTECTED_PATHS)
-                .csrf(AbstractHttpConfigurer::disable)
-                .cors(Customizer.withDefaults())
-                .authorizeHttpRequests(a -> a
-                        .requestMatchers(HttpMethod.GET, "/api/roles").permitAll()
-                        .anyRequest().denyAll())
-                .build();
+    public SecretKey jwtKey(JwtProperties properties) {
+        byte[] key;
+        if (properties.hasSecret()) {
+            key = properties.secret().getBytes(StandardCharsets.UTF_8);
+        } else if (callsEnabled) {
+            throw new IllegalStateException("JWT_SECRET est obligatoire quand CALLS_ENABLED=true");
+        } else {
+            log.warn("JWT_SECRET absent : les sessions seront perdues à chaque redémarrage");
+            key = new byte[32];
+            new SecureRandom().nextBytes(key);
+        }
+        return new SecretKeySpec(key, "HmacSHA256");
     }
 
     @Bean
-    @ConditionalOnCalls
-    public JwtEncoder jwtEncoder(JwtProperties properties) {
-        return new NimbusJwtEncoder(new ImmutableSecret<>(key(properties)));
+    public JwtEncoder jwtEncoder(SecretKey jwtKey) {
+        return new NimbusJwtEncoder(new ImmutableSecret<>(jwtKey));
     }
 
     @Bean
-    @ConditionalOnCalls
-    public JwtDecoder jwtDecoder(JwtProperties properties) {
-        NimbusJwtDecoder decoder = NimbusJwtDecoder.withSecretKey(key(properties))
+    public JwtDecoder jwtDecoder(SecretKey jwtKey) {
+        NimbusJwtDecoder decoder = NimbusJwtDecoder.withSecretKey(jwtKey)
                 .macAlgorithm(MacAlgorithm.HS256).build();
         OAuth2TokenValidator<Jwt> validator = JwtValidators.createDefaultWithIssuer(JWT_ISSUER);
         decoder.setJwtValidator(validator);
@@ -125,8 +145,14 @@ public class SecurityConfig {
                 .orElse(false);
     }
 
-    private static SecretKey key(JwtProperties properties) {
-        return new SecretKeySpec(properties.secret().getBytes(StandardCharsets.UTF_8), "HmacSHA256");
+    /**
+     * Même politique que les contrôleurs (@CrossOrigin("*")), sans cookies. Déclarée ici pour que
+     * le navigateur puisse lire un refus même quand le contrôleur est désactivé.
+     */
+    private static CorsConfiguration cors() {
+        CorsConfiguration cors = new CorsConfiguration().applyPermitDefaultValues();
+        cors.addAllowedMethod(HttpMethod.PUT);
+        return cors;
     }
 
     private static String resolveToken(HttpServletRequest request) {

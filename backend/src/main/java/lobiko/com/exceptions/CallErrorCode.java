@@ -10,6 +10,7 @@ public enum CallErrorCode {
     INVALID_CREDENTIALS(HttpStatus.UNAUTHORIZED, "Login ou mot de passe incorrect."),
     INVALID_WEBHOOK_SIGNATURE(HttpStatus.UNAUTHORIZED, "Signature du webhook invalide."),
     FORBIDDEN(HttpStatus.FORBIDDEN, "Vous n'avez pas les droits pour cette action."),
+    CALLS_DISABLED(HttpStatus.FORBIDDEN, "Les appels ne sont pas activés sur ce serveur."),
     RECEIVER_UNAVAILABLE(HttpStatus.FORBIDDEN, "Ce correspondant ne peut pas recevoir votre appel."),
     RECEIVER_NOT_FOUND(HttpStatus.NOT_FOUND, "Correspondant introuvable."),
     CALL_NOT_FOUND(HttpStatus.NOT_FOUND, "Appel introuvable."),

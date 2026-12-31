@@ -1,6 +1,5 @@
 package lobiko.com.services;
 
-import lobiko.com.config.ConditionalOnCalls;
 import lobiko.com.entities.Utilisateur;
 import lobiko.com.repositories.UtilisateurRepository;
 import lombok.RequiredArgsConstructor;
@@ -14,11 +13,10 @@ import java.util.regex.Pattern;
 /**
  * Hache au démarrage les mots de passe encore en clair. Irréversible, mais sans effet pour
  * les utilisateurs : ils gardent le même mot de passe. Sans danger à relancer, et la connexion
- * fonctionne pendant la conversion. Limité au module qui sait vérifier les empreintes.
+ * fonctionne pendant la conversion.
  */
 @Slf4j
 @Component
-@ConditionalOnCalls
 @RequiredArgsConstructor
 public class PasswordMigration implements ApplicationRunner {
     /** Empreinte BCrypt sans préfixe, d'origine inconnue : la hacher de nouveau la détruirait. */
