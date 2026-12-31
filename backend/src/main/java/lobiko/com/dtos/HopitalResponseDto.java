@@ -13,7 +13,6 @@ public class HopitalResponseDto {
     private double longitude;
     private double latitude;
     private String adresse;
-    private String tel;
     private String mail;
     private String localisation;
     private String description;

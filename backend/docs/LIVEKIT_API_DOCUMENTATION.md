@@ -30,6 +30,8 @@ Unless marked public, send `Authorization: Bearer <JWT>`. Any `callerId` sent by
 | `GET /api/calls/{ref}` | participants | Call details |
 | `GET /api/calls/active` | self | List of call details |
 | `GET /api/calls/history` | self | Page of call details |
+| `GET /api/calls/contacts` | anyone logged in | The directory records that can be called: `[{"contactType":"MEDECIN","contactId":3}]` |
+| `GET`, `PUT`, `DELETE /api/calls/contacts/{MEDECIN\|HOPITAL\|BANQUE}/{id}` | `ADMIN` | Reads, sets or removes the account that answers for a record. `PUT` body: `{"utilisateurId":125}`. `DELETE` returns 204 |
 | `POST /api/calls/devices` | self | 204. Body: `token`, `platform` (`ANDROID` or `IOS`) |
 | `POST /api/calls/devices/remove` | self | 204. Same body. Call it on logout |
 | `POST /api/calls/webhooks/livekit` | LiveKit only | Signed webhook |
@@ -37,8 +39,11 @@ Unless marked public, send `Authorization: Bearer <JWT>`. Any `callerId` sent by
 **Initiate**, request then call access:
 
 ```json
-{ "receiverId": 125, "callType": "AUDIO" }
+{ "contactType": "MEDECIN", "contactId": 3, "callType": "AUDIO" }
 ```
+
+Send either `contactType` and `contactId` (a directory record), or `receiverId` (a user, as before), never both. A record that has no account answers `RECEIVER_NOT_FOUND` or `RECEIVER_UNAVAILABLE`. No request or response contains a phone number.
+
 ```json
 {
   "callReference": "0a648b16-a77b-4afc-99b7-bc693e56ed78",
@@ -58,12 +63,14 @@ Unless marked public, send `Authorization: Bearer <JWT>`. Any `callerId` sent by
 {
   "callReference": "0a648b16-a77b-4afc-99b7-bc693e56ed78",
   "callType": "AUDIO", "callStatus": "COMPLETED", "direction": "OUTGOING",
-  "peerId": 125, "peerDisplayName": "Diane Test",
+  "peerId": 125, "peerDisplayName": "Dr Diane Test", "contactType": "MEDECIN", "contactId": 3,
   "initiatedAt": "2026-01-01T10:00:00Z", "acceptedAt": "2026-01-01T10:00:08Z",
   "startedAt": "2026-01-01T10:00:10Z", "endedAt": "2026-01-01T10:03:10Z",
   "durationSeconds": 180, "endReason": "HANGUP"
 }
 ```
+
+`contactType` and `contactId` are null when the call was made with `receiverId`.
 
 **History** parameters, all optional: `callType`, `status`, `direction` (`INCOMING`, `OUTGOING`), `sort` (`DESC` by default, or `ASC`), `page` (from 0), `size` (20 by default, 100 at most). The response has `content`, `page`, `size`, `totalElements` and `totalPages`.
 

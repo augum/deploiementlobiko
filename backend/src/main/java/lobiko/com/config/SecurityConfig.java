@@ -79,8 +79,10 @@ public class SecurityConfig {
                         // Authentifié par la signature LiveKit dans le contrôleur
                         .requestMatchers(HttpMethod.POST, "/api/calls/webhooks/livekit").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/roles").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/api/calls/contacts").authenticated()
                         // Les droits dépendent du libellé du rôle : le modifier revient à attribuer des droits.
-                        .requestMatchers("/api/utilisateurs", "/api/utilisateurs/**", "/api/roles", "/api/roles/**")
+                        .requestMatchers("/api/utilisateurs", "/api/utilisateurs/**", "/api/roles", "/api/roles/**",
+                                "/api/calls/contacts/**")
                         .access((user, context) -> new AuthorizationDecision(isAdmin(user.get(), users, roles)))
                         .anyRequest().authenticated())
                 // Le webhook porte un jeton LiveKit, pas un jeton Lobiko : le filtre JWT doit l'ignorer.
@@ -154,6 +156,7 @@ public class SecurityConfig {
     private static CorsConfiguration cors() {
         CorsConfiguration cors = new CorsConfiguration().applyPermitDefaultValues();
         cors.addAllowedMethod(HttpMethod.PUT);
+        cors.addAllowedMethod(HttpMethod.DELETE);
         return cors;
     }
 

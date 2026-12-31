@@ -18,7 +18,8 @@ import java.util.stream.Collectors;
 
 /** Limité aux contrôleurs d'appel : les autres endpoints gardent leurs réponses d'erreur actuelles. */
 @Slf4j
-@RestControllerAdvice(assignableTypes = {CallController.class, CallWebhookController.class, AuthController.class})
+@RestControllerAdvice(assignableTypes = {CallController.class, CallContactController.class,
+        CallWebhookController.class, AuthController.class})
 public class CallExceptionHandler {
 
     @ExceptionHandler(CallException.class)

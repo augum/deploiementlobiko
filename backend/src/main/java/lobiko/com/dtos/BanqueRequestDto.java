@@ -5,6 +5,7 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;
+import lombok.ToString;
 
 @Data @AllArgsConstructor @NoArgsConstructor
 @JsonRootName(value = "banque")
@@ -20,6 +21,7 @@ public class BanqueRequestDto {
     @Schema(description = "adresse de la banque de sang", example = "av.kikwit 1")
     private String adresse;
     @Schema(description = "Téléphone de la banque", example = "+243904168454")
+    @ToString.Exclude
     private String tel;
     @Schema(description = "email de la banque", example = "augumakuma@gmail.com")
     private String mail;

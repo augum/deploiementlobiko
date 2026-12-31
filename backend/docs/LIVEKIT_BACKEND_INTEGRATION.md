@@ -36,6 +36,7 @@ LiveKit has no separate "webhook secret": it signs webhooks with one of its API 
 |---|---|
 | `CallController`, `AuthController`, `CallWebhookController` | HTTP. The user always comes from the JWT |
 | `CallServiceImpl` | User actions and authorization |
+| `CallContactController`, `CallContactService` | Which account answers for a doctor, a hospital or a blood bank |
 | `CallLifecycleService` | Row lock, ending a call, room deletion, audit |
 | `CallWebhookService` | Signature check, idempotency, joins and departures |
 | `CallMaintenanceService` | Timeouts, reconciliation with LiveKit, clean-up |
@@ -46,7 +47,7 @@ LiveKit has no separate "webhook secret": it signs webhooks with one of its API 
 
 ## Database
 
-The project has no Flyway or Liquibase: like every other table, these are created by `spring.jpa.hibernate.ddl-auto=update`. No existing table is changed. For reference, or if you later turn `ddl-auto` off:
+The project has no Flyway or Liquibase: like every other table, these are created by `spring.jpa.hibernate.ddl-auto=update`. No existing data is changed. For reference, or if you later turn `ddl-auto` off:
 
 ```sql
 CREATE TABLE call_session (
@@ -55,6 +56,8 @@ CREATE TABLE call_session (
   livekit_room_name VARCHAR(64) NOT NULL UNIQUE,
   caller_id BIGINT NOT NULL,
   receiver_id BIGINT NOT NULL,
+  contact_type VARCHAR(20),
+  contact_id BIGINT,
   call_type VARCHAR(20) NOT NULL,
   call_status VARCHAR(20) NOT NULL,
   end_reason VARCHAR(30),
@@ -91,7 +94,34 @@ CREATE TABLE call_webhook_event (
 );
 ```
 
+Directory records and the accounts that answer for them:
+
+```sql
+CREATE TABLE call_contact (
+  id BIGINT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+  contact_type VARCHAR(20) NOT NULL,
+  contact_id BIGINT NOT NULL,
+  utilisateur_id BIGINT NOT NULL,
+  updated_at DATETIME(6) NOT NULL,
+  UNIQUE KEY uk_call_contact (contact_type, contact_id)
+);
+-- Only if call_session already exists without these columns:
+ALTER TABLE call_session ADD COLUMN contact_type VARCHAR(20) NULL, ADD COLUMN contact_id BIGINT NULL;
+```
+
+Rolling back to the previous version needs no SQL: it ignores the extra table and columns.
+
 The table is called `call_session` because `CALL` is a reserved word in MySQL.
+
+## Make a doctor, hospital or blood bank callable
+
+A record is callable once an administrator links it to a user account. In Swagger, log in as an `ADMIN`, choose Authorize, then:
+
+```
+PUT /api/calls/contacts/MEDECIN/3      { "utilisateurId": 125 }
+```
+
+The link is in its own table because `PUT /api/medecins/{id}` and the similar routes are public: nobody can redirect calls through them.
 
 ## Dependencies
 

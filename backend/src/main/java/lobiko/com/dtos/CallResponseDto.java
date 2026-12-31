@@ -21,6 +21,9 @@ public class CallResponseDto {
     /** L'autre participant. */
     private Long peerId;
     private String peerDisplayName;
+    /** Fiche de l'annuaire appelée ; null pour un appel direct entre utilisateurs. */
+    private CallContactType contactType;
+    private Long contactId;
     private Instant initiatedAt;
     private Instant acceptedAt;
     private Instant startedAt;

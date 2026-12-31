@@ -40,7 +40,10 @@ public class HopitalServiceImpl implements HopitalService {
          getHopital.setAdresse(hopital.getAdresse());
          getHopital.setMail(hopital.getMail());
          getHopital.setNom(hopital.getNom());
-         getHopital.setTel(hopital.getTel());
+        // L'API ne renvoie plus le numéro : sans nouvelle valeur, celui enregistré est conservé.
+        if (hopital.getTel() != null && !hopital.getTel().isBlank()) {
+            getHopital.setTel(hopital.getTel());
+        }
        Hopital updateHopital = repository.save(getHopital);
         return mapper.hopitalToHopitalResponseDto(updateHopital);
     }

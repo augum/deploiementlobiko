@@ -33,8 +33,6 @@ public class BanqueController {
     @PostMapping(path = "/banques")
     @Operation(summary = "Insertion de la banque de sang")
     public BanqueResponseDto saveBanque(@RequestBody BanqueRequestDto requestDto) {
-        System.out.println("+++++++++++++++++"+requestDto+"****************************");
-
         return banqueService.save(requestDto);
     }
    // debut traitement photo

@@ -6,6 +6,7 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;
+import lombok.ToString;
 
 @Data @AllArgsConstructor @NoArgsConstructor @JsonRootName(value = "medecin")
 public class MedecinRequestDto {
@@ -22,6 +23,7 @@ public class MedecinRequestDto {
     @Schema(description = "cnom du medecin", example = "Cnom 23")
     private String cnom;
     @Schema(description = "téléphone du medecin", example = "+2435653473")
+    @ToString.Exclude
     private String tel;
     @Schema(description = "specialite du medecin", example = "Gynecologue")
     private String specialite;

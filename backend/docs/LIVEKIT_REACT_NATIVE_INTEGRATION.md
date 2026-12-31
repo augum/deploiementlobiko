@@ -1,5 +1,7 @@
 # React Native integration
 
+> **The Lobiko app now has its own version** in `lobikoappMobile/src/auth` and `src/calls` (see its README): audio calls, in-app incoming calls, call history. It calls by `contactType` and `contactId`, so the first three warnings below are resolved there. This page remains useful for what the app does not include: push notifications (Firebase, Notifee) and video.
+
 For the existing Lobiko app (React Native 0.82). The TypeScript files below were type-checked against the library versions listed here and against the app's own `apiClient`. **They have not been run on a phone.**
 
 ## Read this first

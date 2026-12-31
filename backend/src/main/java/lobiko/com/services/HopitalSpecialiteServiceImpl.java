@@ -46,8 +46,6 @@ public class HopitalSpecialiteServiceImpl implements HopitalSpecialiteService {
             hsp.setSpecialisation(specialisation);
             hsp.setHopital(hopital);
 
-           System.out.println(hsp.toString());
-
         }
 
         return list

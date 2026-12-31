@@ -33,7 +33,10 @@ public class MedecinServiceImpl implements MedecinService {
         Medecin getMedecin = medecinRepository.findById(id).get();
         getMedecin.setNom(medecin.getNom());
         getMedecin.setCnom(medecin.getCnom());
-        getMedecin.setTel(medecin.getTel());
+        // L'API ne renvoie plus le numéro : sans nouvelle valeur, celui enregistré est conservé.
+        if (medecin.getTel() != null && !medecin.getTel().isBlank()) {
+            getMedecin.setTel(medecin.getTel());
+        }
         getMedecin.setDescription(medecin.getDescription());
         getMedecin.setPrenom(medecin.getPrenom());
         Medecin updateMedecin = medecinRepository.save(getMedecin);

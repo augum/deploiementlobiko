@@ -45,6 +45,7 @@ public class CallServiceImpl implements CallService {
     private final UtilisateurRepository users;
     private final RoleRepository roles;
     private final CallDeviceRepository devices;
+    private final CallContactService contacts;
     private final LiveKitService liveKit;
     private final CallNotificationService notifications;
     private final CallLifecycleService lifecycle;
@@ -54,7 +55,9 @@ public class CallServiceImpl implements CallService {
 
     @Override
     public CallTokenResponseDto initiate(Long userId, CallRequestDto requestDto) {
-        Long receiverId = requestDto.getReceiverId();
+        // Fiche de l'annuaire : seul le serveur connaît le compte qui y répond.
+        Long receiverId = requestDto.getContactType() == null ? requestDto.getReceiverId()
+                : contacts.receiverOf(requestDto.getContactType(), requestDto.getContactId());
         if (userId.equals(receiverId)) {
             throw new CallException(CallErrorCode.CANNOT_CALL_SELF);
         }
@@ -62,7 +65,7 @@ public class CallServiceImpl implements CallService {
         Call call = lifecycle.inTransaction(() -> {
             Utilisateur caller = reserve(userId, receiverId);
             callerName[0] = displayName(caller);
-            return calls.save(newCall(userId, receiverId, requestDto.getCallType()));
+            return calls.save(newCall(userId, receiverId, requestDto));
         });
         lifecycle.audit("INITIATED", call, userId);
 
@@ -126,14 +129,16 @@ public class CallServiceImpl implements CallService {
                 .orElse(true);
     }
 
-    private Call newCall(Long callerId, Long receiverId, CallType type) {
+    private Call newCall(Long callerId, Long receiverId, CallRequestDto requestDto) {
         String reference = UUID.randomUUID().toString();
         Call call = new Call();
         call.setCallReference(reference);
         call.setLivekitRoomName("call-" + reference);
         call.setCallerId(callerId);
         call.setReceiverId(receiverId);
-        call.setCallType(type);
+        call.setContactType(requestDto.getContactType());
+        call.setContactId(requestDto.getContactId());
+        call.setCallType(requestDto.getCallType());
         call.setInitiatedAt(clock.instant());
         return call;
     }
@@ -339,16 +344,24 @@ public class CallServiceImpl implements CallService {
         Set<Long> peerIds = list.stream().map(c -> c.otherThan(c.roleOf(userId))).collect(Collectors.toSet());
         Map<Long, String> names = users.findAllById(peerIds).stream()
                 .collect(Collectors.toMap(Utilisateur::getId, CallServiceImpl::displayName));
+        Map<CallContactType, Map<Long, String>> contactNames = contacts.names(list);
         return list.stream().map(c -> {
             ParticipantRole role = c.roleOf(userId);
             Long peerId = c.otherThan(role);
+            String peerName = names.getOrDefault(peerId, "");
+            if (role == ParticipantRole.CALLER && c.getContactType() != null) {
+                // L'appelant a choisi une fiche : il ne voit pas qui tient le compte.
+                peerName = contactNames.get(c.getContactType()).getOrDefault(c.getContactId(), peerName);
+            }
             return CallResponseDto.builder()
                     .callReference(c.getCallReference())
                     .callType(c.getCallType())
                     .callStatus(c.getCallStatus())
                     .direction(role == ParticipantRole.CALLER ? CallDirection.OUTGOING : CallDirection.INCOMING)
                     .peerId(peerId)
-                    .peerDisplayName(names.getOrDefault(peerId, ""))
+                    .peerDisplayName(peerName)
+                    .contactType(c.getContactType())
+                    .contactId(c.getContactId())
                     .initiatedAt(c.getInitiatedAt())
                     .acceptedAt(c.getAcceptedAt())
                     .startedAt(c.getStartedAt())

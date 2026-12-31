@@ -1,6 +1,7 @@
 package lobiko.com.entities;
 
 import jakarta.persistence.*;
+import lobiko.com.enums.CallContactType;
 import lobiko.com.enums.CallEndReason;
 import lobiko.com.enums.CallStatus;
 import lobiko.com.enums.CallType;
@@ -37,6 +38,12 @@ public class Call {
     private Long callerId;
     @Column(name = "receiver_id", nullable = false, updatable = false)
     private Long receiverId;
+    /** Fiche de l'annuaire appelée ; null pour un appel direct entre utilisateurs. */
+    @Enumerated(EnumType.STRING)
+    @Column(name = "contact_type", updatable = false, length = 20)
+    private CallContactType contactType;
+    @Column(name = "contact_id", updatable = false)
+    private Long contactId;
     @Column(name = "livekit_room_name", nullable = false, unique = true, updatable = false, length = 64)
     private String livekitRoomName;
     @Enumerated(EnumType.STRING)

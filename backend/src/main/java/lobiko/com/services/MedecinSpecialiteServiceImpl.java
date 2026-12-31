@@ -40,8 +40,6 @@ public class MedecinSpecialiteServiceImpl implements MedecinSpecialiteService {
             hsp.setSpecialisation(specialisation);
             hsp.setMedecin(medecin);
 
-            System.out.println("+++++++++"+hsp.toString()+ "++++++++++++");
-
         }
 
         return list

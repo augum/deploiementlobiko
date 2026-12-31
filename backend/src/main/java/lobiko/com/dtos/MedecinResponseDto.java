@@ -14,7 +14,6 @@ public class MedecinResponseDto {
     private String hopital;
     private String photo;
     private String cnom;
-    private String tel;
     private String specialite;
     private String description;
     private Specialite specialisation;

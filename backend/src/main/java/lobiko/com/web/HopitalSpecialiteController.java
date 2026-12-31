@@ -24,7 +24,6 @@ public class HopitalSpecialiteController {
     @PostMapping(path = "/hopitalspecialites")
     @Operation(summary = "Insertion de l'hopital-specialité")
     public HopitalSpecialiteResponseDto save(@RequestBody HopitalSpecialiteRequestDto requestDto){
-       System.out.println(requestDto);
         return service.save(requestDto);
     }
     @GetMapping(path = "/hopitalspecialites")
